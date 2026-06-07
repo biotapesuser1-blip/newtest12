@@ -1,0 +1,54 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # configure-pages enables GitHub Pages on the repo if it isn't
+      # enabled yet, and sets the source to "GitHub Actions". This is
+      # the only way to bootstrap Pages without granting elevated
+      # Administration permissions to an external app — the workflow's
+      # built-in GITHUB_TOKEN has the right scope when `pages: write`
+      # is granted (see top of file). `enablement: true` is required;
+      # without it the action fails fast if Pages isn't already on,
+      # which defeats the whole point. No-op on subsequent runs.
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # `npm install` rather than `npm ci` because new sites forked from
+      # this template don't have a committed package-lock.json yet. Once
+      # you've run npm install locally and committed the lockfile, you
+      # can swap this back to `npm ci` for faster, reproducible builds.
+      - run: npm install
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
